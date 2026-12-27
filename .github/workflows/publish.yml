@@ -1,0 +1,32 @@
+name: Publish signed Android release
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'release/**'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: lingobridge-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd release
+          version="$(cat version.txt)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha256sum --check SHA256SUMS
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; do not replace a published APK."
+            exit 1
+          fi
+          gh release create "$tag" LingoBridge.apk --target "$GITHUB_SHA" --title "世界你好 $tag" --notes-file notes.md --latest
